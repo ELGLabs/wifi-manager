@@ -12,8 +12,8 @@ import sys
 from pathlib import Path
 
 OMEGA = "/usr/local/sbin/omega"
-VERSION = "0.4.0"
-MODIFY = {"add", "edit", "set", "clear", "remove", "priority"}
+VERSION = "0.5.0"
+MODIFY = {"add", "edit", "set", "clear", "remove", "priority", "enable", "disable"}
 
 
 def call(*args, request=None):
@@ -87,6 +87,8 @@ def parser():
             "edit",
             "remove",
             "priority",
+            "enable",
+            "disable",
             "info",
             "list",
             "clear",
@@ -107,6 +109,9 @@ def parser():
     secret.add_argument("--password-stdin", action="store_true")
     p.add_argument("-move", choices=["up", "down", "top", "bottom"])
     p.add_argument("-channel", type=int, choices=range(1, 12))
+    p.add_argument(
+        "-hidden", choices=("0", "1"), help="Hide (1) or broadcast (0) the AP name"
+    )
     p.add_argument("-j", "--json", action="store_true")
     p.add_argument("-v", action="store_true")
     p.add_argument(
@@ -133,7 +138,7 @@ def request(o):
             if value is not None:
                 setattr(o, field, base64.b64decode(value, validate=True).decode())
     if (
-        action in ("add", "edit", "priority", "remove", "info")
+        action in ("add", "edit", "priority", "remove", "info", "enable", "disable")
         and not o.ssid
         and not (o.ap and action in ("edit", "info"))
     ):
@@ -143,6 +148,12 @@ def request(o):
     if o.channel is not None and not o.ap:
         raise ValueError("-channel is an AP setting")
     req = dict(action=action, role="ap" if o.ap else "station")
+    if o.hidden is not None:
+        if not o.ap or action not in ("set", "edit", "add"):
+            raise ValueError("Use -hidden with an AP configuration")
+        req["hidden"] = o.hidden == "1"
+    if o.ap and action in ("enable", "disable"):
+        raise ValueError("Use UART for AP shutdown")
     for key in ("ssid", "channel", "move"):
         if getattr(o, key) is not None:
             req[key] = getattr(o, key)
@@ -151,7 +162,7 @@ def request(o):
             if sys.stdin.isatty():
                 raise ValueError("Use a pipe with --password-stdin")
             o.password = sys.stdin.readline(128).rstrip("\r\n")
-        if o.password is None and o.channel is None:
+        if o.password is None and o.channel is None and o.hidden is None:
             if o.json or not sys.stdin.isatty():
                 raise ValueError("Supply the passphrase through --password-stdin")
             o.password = getpass.getpass("WPA2 passphrase: ")

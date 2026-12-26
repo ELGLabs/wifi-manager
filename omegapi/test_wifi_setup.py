@@ -17,6 +17,15 @@ class TestSetup(unittest.TestCase):
             self.parse("priority", "-ssid", "Desk", "-move", "top")["move"], "top"
         )
         self.assertEqual(self.parse("-ap", "edit", "-channel", "11")["channel"], 11)
+        self.assertTrue(self.parse("-ap", "edit", "-hidden", "1")["hidden"])
+        self.assertFalse(self.parse("-ap", "edit", "-hidden", "0")["hidden"])
+        for name in ("enable", "disable"):
+            self.assertEqual(
+                self.parse(name, "-ssid", "Café"),
+                {"action": name, "role": "station", "ssid": "Café"},
+            )
+            with self.assertRaises(ValueError):
+                self.parse(name)
 
     def test_legacy_and_hidden_input(self):
         form = self.parse(

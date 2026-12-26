@@ -19,6 +19,12 @@ class TestSetup(unittest.TestCase):
         self.assertEqual(self.parse("-ap", "edit", "-channel", "11")["channel"], 11)
         self.assertTrue(self.parse("-ap", "edit", "-hidden", "1")["hidden"])
         self.assertFalse(self.parse("-ap", "edit", "-hidden", "0")["hidden"])
+        self.assertEqual(
+            self.parse("-ap", "edit", "-ip", "192.168.9.1"),
+            {"action": "edit", "role": "ap", "address": "192.168.9.1"},
+        )
+        with self.assertRaises(ValueError):
+            self.parse("edit", "-ssid", "Desk", "-ip", "192.168.9.1")
         for name in ("enable", "disable"):
             self.assertEqual(
                 self.parse(name, "-ssid", "Café"),

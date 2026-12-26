@@ -109,6 +109,7 @@ def parser():
     secret.add_argument("--password-stdin", action="store_true")
     p.add_argument("-move", choices=["up", "down", "top", "bottom"])
     p.add_argument("-channel", type=int, choices=range(1, 12))
+    p.add_argument("-ip", dest="address", help="Local AP address, e.g. 192.168.9.1")
     p.add_argument(
         "-hidden", choices=("0", "1"), help="Hide (1) or broadcast (0) the AP name"
     )
@@ -148,6 +149,10 @@ def request(o):
     if o.channel is not None and not o.ap:
         raise ValueError("-channel is an AP setting")
     req = dict(action=action, role="ap" if o.ap else "station")
+    if o.address is not None:
+        if not o.ap or action not in ("set", "edit", "add"):
+            raise ValueError("Use -ip with an AP configuration")
+        req["address"] = o.address
     if o.hidden is not None:
         if not o.ap or action not in ("set", "edit", "add"):
             raise ValueError("Use -hidden with an AP configuration")
@@ -162,7 +167,12 @@ def request(o):
             if sys.stdin.isatty():
                 raise ValueError("Use a pipe with --password-stdin")
             o.password = sys.stdin.readline(128).rstrip("\r\n")
-        if o.password is None and o.channel is None and o.hidden is None:
+        if (
+            o.password is None
+            and o.channel is None
+            and o.hidden is None
+            and o.address is None
+        ):
             if o.json or not sys.stdin.isatty():
                 raise ValueError("Supply the passphrase through --password-stdin")
             o.password = getpass.getpass("WPA2 passphrase: ")

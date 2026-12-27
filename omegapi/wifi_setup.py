@@ -7,12 +7,13 @@ import base64
 import getpass
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 OMEGA = "/usr/local/sbin/omega"
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 MODIFY = {"add", "edit", "set", "clear", "remove", "priority", "enable", "disable"}
 
 
@@ -101,6 +102,9 @@ def parser():
         "-ap", "-accesspoint", action="store_true", help="Configure the board's AP"
     )
     p.add_argument("-ssid")
+    p.add_argument(
+        "-bssid", "--bssid", help="Select one router radio or use auto to allow roaming"
+    )
     p.add_argument("-encr", "-auth", default="psk2", metavar="psk2")
     secret = p.add_mutually_exclusive_group()
     secret.add_argument(
@@ -113,7 +117,7 @@ def parser():
     p.add_argument(
         "-hidden", choices=("0", "1"), help="Hide (1) or broadcast (0) the AP name"
     )
-    p.add_argument("-j", "--json", action="store_true")
+    p.add_argument("-j", "-json", "--json", action="store_true")
     p.add_argument("-v", action="store_true")
     p.add_argument(
         "-b64", action="store_true", help="Decode SSID and password arguments"
@@ -134,7 +138,7 @@ def request(o):
             raise ValueError("Choose an action")
         return interactive()
     if o.b64:
-        for field in ("ssid", "password"):
+        for field in ("ssid", "password", "bssid"):
             value = getattr(o, field)
             if value is not None:
                 setattr(o, field, base64.b64decode(value, validate=True).decode())
@@ -149,6 +153,20 @@ def request(o):
     if o.channel is not None and not o.ap:
         raise ValueError("-channel is an AP setting")
     req = dict(action=action, role="ap" if o.ap else "station")
+    if o.bssid is not None:
+        if o.ap or action not in ("set", "edit", "add"):
+            raise ValueError("Use -bssid with a station configuration")
+        value = o.bssid.lower()
+        if value == "auto":
+            req["bssid"] = None
+        elif (
+            re.fullmatch(r"(?:[a-f0-9]{2}:){5}[a-f0-9]{2}", value)
+            and not int(value[:2], 16) & 1
+            and value != "00:00:00:00:00:00"
+        ):
+            req["bssid"] = value
+        else:
+            raise ValueError("Expected a unicast BSSID or auto")
     if o.address is not None:
         if not o.ap or action not in ("set", "edit", "add"):
             raise ValueError("Use -ip with an AP configuration")
@@ -172,6 +190,7 @@ def request(o):
             and o.channel is None
             and o.hidden is None
             and o.address is None
+            and not (action == "edit" and o.bssid is not None)
         ):
             if o.json or not sys.stdin.isatty():
                 raise ValueError("Supply the passphrase through --password-stdin")
@@ -243,6 +262,8 @@ if __name__ == "__main__":
         msg = str(exc) if isinstance(exc, ValueError) else "Wi-Fi operation failed"
         print(
             json.dumps({"success": False, "error": msg}),
-            file=sys.stdout if "-j" in sys.argv or "--json" in sys.argv else sys.stderr,
+            file=sys.stdout
+            if any(flag in sys.argv for flag in ("-j", "-json", "--json"))
+            else sys.stderr,
         )
         sys.exit(1)

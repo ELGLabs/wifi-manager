@@ -28,6 +28,13 @@ changes restart the radio and can disconnect SSH. The AP follows the router's
 channel. Use WPA2 Personal, 2.4 GHz, channels 1–11. Saved profiles require
 the Persistent image. Use `omega wifi` for temporary connections in RAM.
 
+On the development branch, a saved station may be pinned to a single radio
+when several access points share an SSID. For example, run
+`wifisetup --no-reload edit -ssid Home -bssid 02:00:00:00:00:01` with your
+router's actual BSSID. Use `-bssid auto` to allow roaming again. Editing only
+the BSSID preserves the saved passphrase. Check the saved entry with
+`wifisetup info -ssid Home`. Run `wifi reload` when ready to reconnect.
+
 ## Build and test
 
 OmegaPI installs `omegapi/wifi_setup.py` as `wifisetup` with aliases

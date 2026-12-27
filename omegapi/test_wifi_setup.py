@@ -56,6 +56,33 @@ class TestSetup(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.parse("priority", "-ssid", "Desk")
 
+    def test_bssid_edit_keeps_saved_passphrase(self):
+        with patch("getpass.getpass") as prompt:
+            args = ("edit", "-ssid", "Office", "-bssid")
+            change = self.parse(*args, "02:00:00:00:00:AF")
+            self.assertEqual(
+                change,
+                dict(
+                    action="edit",
+                    role="station",
+                    ssid="Office",
+                    bssid="02:00:00:00:00:af",
+                ),
+            )
+            self.assertIsNone(self.parse(*args, "auto")["bssid"])
+            self.assertEqual(
+                self.parse("-b64", "edit", "-ssid", "RGVzaw==", "-bssid", "YXV0bw==")[
+                    "ssid"
+                ],
+                "Desk",
+            )
+            for invalid in ("03:00:00:00:00:ab", "00:00:00:00:00:00", "aa", " "):
+                with self.assertRaises(ValueError):
+                    self.parse(*args, invalid)
+            with self.assertRaises(ValueError):
+                self.parse("-ap", *args, "auto")
+            prompt.assert_not_called()
+
     def test_prompt_and_no_leak(self):
         with (
             patch("builtins.input", side_effect=["2", "Desk"]),
